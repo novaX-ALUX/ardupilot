@@ -31,6 +31,7 @@ private:
     uint32_t telem_delay() const override { return 0; }
     bool handle_guided_request(AP_Mission::Mission_Command &cmd) override { return true; }
     MAV_RESULT handle_preflight_reboot(const mavlink_command_int_t &packet, const mavlink_message_t &msg) override;
+    void prepare_reboot() override;
     uint8_t sysid_my_gcs() const override;
 
 protected:

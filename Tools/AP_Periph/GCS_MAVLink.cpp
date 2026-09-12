@@ -14,11 +14,7 @@
  */
 
 #include "GCS_MAVLink.h"
-#include <AP_HAL/AP_HAL_Boards.h>
 #include "AP_Periph.h"
-#if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS
-#include <hal.h>
-#endif
 
 #if HAL_GCS_ENABLED
 
@@ -73,13 +69,16 @@ uint8_t GCS_Periph::sysid_this_mav() const
 
 MAV_RESULT GCS_MAVLINK_Periph::handle_preflight_reboot(const mavlink_command_int_t &packet, const mavlink_message_t &msg)
 {
-    hal.scheduler->delay(10);
+    // Apply the armed guard to DFU as well as normal/bootloader requests.
+    if (hal.util->get_soft_armed() && packet.y != FORCE_REBOOT_MAGIC) {
+        return MAV_RESULT_FAILED;
+    }
+    return GCS_MAVLINK::handle_preflight_reboot(packet, msg);
+}
+
+void GCS_MAVLINK_Periph::prepare_reboot()
+{
     periph.prepare_reboot();
-#if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS
-    NVIC_SystemReset();
-#elif CONFIG_HAL_BOARD == HAL_BOARD_SITL
-    HAL_SITL::actually_reboot();
-#endif
 }
 
 #endif // #if HAL_GCS_ENABLED

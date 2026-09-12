@@ -3485,6 +3485,9 @@ MAV_RESULT GCS_MAVLINK::handle_preflight_reboot(const mavlink_command_int_t &pac
             return MAV_RESULT_FAILED;
 #else
             send_text(MAV_SEVERITY_WARNING, "Entering DFU mode");
+            mavlink_msg_command_ack_send(chan, packet.command, MAV_RESULT_ACCEPTED,
+                                        0, 0, msg.sysid, msg.compid);
+            prepare_reboot();
             hal.util->boot_to_dfu();
             return MAV_RESULT_ACCEPTED;
 #endif
@@ -3495,8 +3498,7 @@ MAV_RESULT GCS_MAVLINK::handle_preflight_reboot(const mavlink_command_int_t &pac
     // refuse reboot when armed:
     if (hal.util->get_soft_armed()) {
         /// but allow it if forced:
-        const uint32_t magic_force_reboot_value = 20190226;
-        if (packet.y != magic_force_reboot_value) {
+        if (packet.y != FORCE_REBOOT_MAGIC) {
             return MAV_RESULT_FAILED;
         }
     }
@@ -3524,6 +3526,8 @@ MAV_RESULT GCS_MAVLINK::handle_preflight_reboot(const mavlink_command_int_t &pac
                                  0, 0,
                                  msg.sysid,
                                  msg.compid);
+
+    prepare_reboot();
 
     // when packet.param1 == 3 we reboot to hold in bootloader
     const bool hold_in_bootloader = is_equal(packet.param1, 3.0f);

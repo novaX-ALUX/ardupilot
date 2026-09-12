@@ -600,7 +600,11 @@ protected:
     virtual void handle_message(const mavlink_message_t &msg);
     void handle_set_gps_global_origin(const mavlink_message_t &msg);
     void handle_setup_signing(const mavlink_message_t &msg) const;
+    static constexpr uint32_t FORCE_REBOOT_MAGIC = 20190226;
     virtual MAV_RESULT handle_preflight_reboot(const mavlink_command_int_t &packet, const mavlink_message_t &msg);
+    // Called for accepted reboots after the ACK, before the reset. Vehicles
+    // normally prepare in AP_Vehicle::reboot(); peripherals override this hook.
+    virtual void prepare_reboot() {}
 #if AP_MAVLINK_FAILURE_CREATION_ENABLED
     struct {
         HAL_Semaphore sem;
