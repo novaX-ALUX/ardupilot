@@ -44,7 +44,15 @@ source "${ENGINE_DIR}/toolchain.sh"
 
 # Build bootloader first if it doesn't exist (required for boards with custom Board ID)
 BL_BIN="${AP_ROOT}/Tools/bootloaders/${BOARD_NAME}_bl.bin"
-if [[ ! -f "${BL_BIN}" ]]; then
+SIGNED_FW_ARGS=()
+if [[ -f "${BOARD_DIR}/ardupilot/signed-fw" ]]; then
+    # Secure-boot board: the product's signing tool installs the secure bootloader
+    # (carrying its public key) first. Never fall back to an unsigned bootloader,
+    # which would boot anything and silently void the board's secure boot.
+    grep -aq -- '-Secure-BL-' "${BL_BIN}" 2>/dev/null \
+        || { echo "Secure bootloader missing for ${BOARD_NAME}: ${BL_BIN}" >&2; exit 1; }
+    SIGNED_FW_ARGS=(--signed-fw)
+elif [[ ! -f "${BL_BIN}" ]]; then
     echo "Bootloader not found, building: ${BL_BIN}"
     python3 Tools/scripts/build_bootloaders.py "${BOARD_NAME}"
 fi
@@ -97,7 +105,7 @@ if [[ "${VEHICLE}" != "AP_Periph" ]]; then
     echo "novaX firmware string: ${FW_STR}"
 fi
 
-./waf configure --board "${BOARD_NAME}" --out "${AP_BUILD_DIR}" ${EXTRA_HWDEF_ARGS[@]+"${EXTRA_HWDEF_ARGS[@]}"}
+./waf configure --board "${BOARD_NAME}" --out "${AP_BUILD_DIR}" ${SIGNED_FW_ARGS[@]+"${SIGNED_FW_ARGS[@]}"} ${EXTRA_HWDEF_ARGS[@]+"${EXTRA_HWDEF_ARGS[@]}"}
 ./waf "${VEHICLE}"
 
 bash "${ENGINE_DIR}/package_fw.sh" "${BOARD_NAME}" "${VEHICLE}"

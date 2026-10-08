@@ -49,6 +49,42 @@ class BuildGuardsTest(unittest.TestCase):
             self.assertIn("Bootloader build produced no image", result.stderr)
             self.assertNotIn("novaX firmware string", result.stdout)
 
+    def test_signed_board_never_uses_an_unsigned_bootloader(self):
+        """boards/<b>/ardupilot/signed-fw: no secure bootloader -> stop; never build one silently."""
+        with TemporaryDirectory(prefix="novax-signed-guard-") as directory:
+            root = Path(directory)
+            engine = root / "ap/Tools/novax"
+            engine.mkdir(parents=True)
+            for name in ("build_ap.sh", "paths.sh", "sync_ap_board.sh", "toolchain.sh"):
+                shutil.copyfile(ENGINE / name, engine / name)
+            board = root / "fc/boards/AF-Test/ardupilot"
+            board.mkdir(parents=True)
+            (board / "hwdef.dat").touch()
+            (board / "signed-fw").touch()
+            (root / "ap/libraries/AP_HAL_ChibiOS/hwdef/include").mkdir(parents=True)
+            helper = root / "ap/Tools/scripts/build_bootloaders.py"
+            helper.parent.mkdir(parents=True)
+            called = root / "helper-called"
+            helper.write_text(f'open(r"{called}", "w").close()\n')
+            compiler = root / "sdk/bin/arm-none-eabi-gcc"
+            compiler.parent.mkdir(parents=True)
+            compiler.write_text("#!/bin/sh\nprintf '10.2.1\\n'\n")
+            compiler.chmod(0o755)
+            env = dict(os.environ, NOVAX_PRODUCT_ROOT=str(root / "fc"), NOVAX_AP_SDK_ROOT=str(root / "sdk"))
+            bl = root / "ap/Tools/bootloaders/AF-Test_bl.bin"
+            bl.parent.mkdir(parents=True)
+            for content, secure in ((None, False), (b"AF-Test-BL\0", False), (b"AF-Test-Secure-BL-v10\0", True)):
+                if content is not None:
+                    bl.write_bytes(content)
+                result = subprocess.run(["bash", str(engine / "build_ap.sh"), "AF-Test", "plane"],
+                                        env=env, text=True, capture_output=True)
+                self.assertFalse(called.exists(), "unsigned bootloader helper must not run")
+                if secure:
+                    self.assertIn("novaX firmware string", result.stdout)   # passed the guard
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Secure bootloader missing", result.stderr)
+
     def test_dfu_backup_registers_are_family_specific(self):
         patch = (ENGINE / "patches/0001-novax-software-dfu-board.patch").read_text()
         branch = "\n".join(line[1:] for line in patch.splitlines() if line.startswith("+") and not line.startswith("+++"))

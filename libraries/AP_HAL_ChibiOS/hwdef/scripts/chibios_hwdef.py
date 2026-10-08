@@ -3229,7 +3229,9 @@ Please run: Tools/scripts/build_bootloaders.py %s
                 return True
             # process any include lines:
             for m in re.finditer(r"^include\s+([^\s]*)", content, re.MULTILINE):
-                include_path = os.path.join(os.path.dirname(hwdef), m.group(1))
+                # normalise like process_file(): a hwdef directory may be a symlink
+                # (novaX boards), and the OS would resolve ".." after following it
+                include_path = os.path.normpath(os.path.join(os.path.dirname(hwdef), m.group(1)))
                 if self.is_periph_fw_unprocessed_file(include_path, includer=hwdef):
                     return True
 

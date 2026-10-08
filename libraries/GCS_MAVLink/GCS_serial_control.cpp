@@ -114,20 +114,22 @@ void GCS_MAVLINK::handle_serial_control(const mavlink_message_t &msg)
         port->begin(packet.baudrate);
     }
 
-    // write the data
-    if (packet.count != 0) {
+    // write the data. packet.count comes from the sender and may exceed the
+    // buffer (CVE-2026-38971, upstream PR #32587): never write past packet.data
+    const uint8_t write_count = MIN(packet.count, sizeof(packet.data));
+    if (write_count != 0) {
         if ((packet.flags & SERIAL_CONTROL_FLAG_BLOCKING) == 0) {
-            stream->write(packet.data, packet.count);
+            stream->write(packet.data, write_count);
         } else {
             const uint8_t *data = &packet.data[0];
-            uint8_t count = packet.count;
+            uint8_t count = write_count;
             while (count > 0) {
                 while (stream->txspace() <= 0) {
                     hal.scheduler->delay(5);
                 }
                 uint16_t n = stream->txspace();
-                if (n > packet.count) {
-                    n = packet.count;
+                if (n > count) {
+                    n = count;
                 }
                 stream->write(data, n);                
                 data += n;

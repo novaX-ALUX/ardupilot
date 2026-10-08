@@ -110,7 +110,7 @@ def ap_library(bld, library, vehicle):
     if not library_dir:
         bld.fatal('ap_library: %s not found' % library)
 
-    src = library_dir.ant_glob(wildcard)
+    src = library_dir.ant_glob(wildcard, excl=ap.SOURCE_EXCL)
 
     # allow for dynamically generated sources in a library that inherit the
     # dependencies and includes

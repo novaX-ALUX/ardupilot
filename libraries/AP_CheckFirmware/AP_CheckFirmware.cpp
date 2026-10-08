@@ -57,7 +57,14 @@ static check_fw_result_t check_firmware_signature(const app_descriptor_signed *a
     /*
       look over all public keys, if one matches then we are OK
      */
+    const uint8_t zero_key[AP_PUBLIC_KEY_LEN] {};
     for (const auto &public_key : public_keys.public_key) {
+        if (memcmp(public_key.key, zero_key, AP_PUBLIC_KEY_LEN) == 0) {
+            // novaX: empty key slot. A zero key can never verify, and hashing the whole
+            // image once per empty slot made a bad image take ~10x longer to reject (all
+            // before USB starts, so a carried-over watchdog could reset the board in a loop).
+            continue;
+        }
         crypto_check_ctx ctx {};
         crypto_check_ctx_abstract *actx = (crypto_check_ctx_abstract*)&ctx;
         crypto_check_init(actx, &ad->signature[sizeof(sig_version)], public_key.key);

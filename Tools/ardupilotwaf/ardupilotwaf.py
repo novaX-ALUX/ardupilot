@@ -18,6 +18,10 @@ SOURCE_EXTS = [
     '*.cpp',
 ]
 
+# novaX: the shared tree is synced between PCs; Syncthing conflict copies
+# (name.sync-conflict-<date>-<id>.cpp) must never be compiled into a firmware.
+SOURCE_EXCL = ['**/*.sync-conflict-*']
+
 COMMON_VEHICLE_DEPENDENT_CAN_LIBRARIES = [
     'AP_CANManager',
     'AP_KDECAN',
@@ -370,7 +374,7 @@ def ap_program(bld,
     if 'defines' not in kw:
         kw['defines'] = []
     if 'source' not in kw:
-        kw['source'] = bld.path.ant_glob(SOURCE_EXTS)
+        kw['source'] = bld.path.ant_glob(SOURCE_EXTS, excl=SOURCE_EXCL)
 
     if not program_name:
         program_name = bld.path.name
