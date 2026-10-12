@@ -246,6 +246,30 @@ static int fatfs_to_errno(FRESULT Result)
 /*
   try to remount the file system on disk error
  */
+/*
+  novaX (CVE-2026-6686): FatFs grows a write-mode file when seeking past its end but
+  leaves the new area as whatever was on the card. Fill that gap with zeros so old
+  card contents never become part of the file. Reads and seeks within the file are
+  plain f_lseek().
+ */
+static FRESULT lseek_zero_fill(FIL *fh, FSIZE_t position)
+{
+    if (!(fh->flag & FA_WRITE) || position <= f_size(fh)) {
+        return f_lseek(fh, position);
+    }
+    FRESULT res = f_lseek(fh, f_size(fh));
+    static const uint8_t zeros[512] {};
+    while (res == FR_OK && fh->fptr < position) {
+        const UINT chunk = MIN(FSIZE_t(sizeof(zeros)), position - fh->fptr);
+        UINT written = 0;
+        res = f_write(fh, zeros, chunk, &written);
+        if (res == FR_OK && written != chunk) {
+            res = FR_DENIED;    // card full
+        }
+    }
+    return res;
+}
+
 static bool remount_file_system(void)
 {
     EXPECT_DELAY_MS(3000);
@@ -275,7 +299,7 @@ static bool remount_file_system(void)
         FRESULT res = f_open(fh, f->name, flags);
         debug("reopen %s flags=0x%x ofs=%u -> %d\n", f->name, unsigned(flags), unsigned(offset), int(res));
         if (res == FR_OK) {
-            f_lseek(fh, offset);
+            lseek_zero_fill(fh, offset);
         }
     }
     EXPECT_DELAY_MS(0);
@@ -550,7 +574,7 @@ off_t AP_Filesystem_FATFS::lseek(int fileno, off_t position, int whence)
         position += fh->fptr;
     }
 
-    res = f_lseek(fh, position);
+    res = lseek_zero_fill(fh, position);
     if (res) {
         errno = fatfs_to_errno(res);
         return -1;
@@ -747,7 +771,8 @@ struct dirent *AP_Filesystem_FATFS::readdir(void *dirp_void)
         errno = fatfs_to_errno((FRESULT)res);
         return nullptr;
     }
-    len = strlen(fno.fname);
+    // novaX (CVE-2026-6688): a long file name must not overrun d_name
+    len = MIN(strlen(fno.fname), sizeof(d->de.d_name) - 1);
     strncpy_noterm(d->de.d_name,fno.fname,len);
     d->de.d_name[len] = 0;
     if (fno.fattrib & AM_DIR) {
