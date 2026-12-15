@@ -1,0 +1,11 @@
+# Cygwin Python 3.9. MAVLink generator comes from the pinned source submodule,
+# not a separately upgraded PyPI pymavlink/fastcrc installation.
+pip==26.0.1
+empy==3.3.4
+future==1.0.0
+pyserial==3.5
+lxml==6.1.3
+pexpect==4.9.0
+ptyprocess==0.7.0
+intelhex==2.3.0
+dronecan==1.0.27

@@ -1,0 +1,12 @@
+diff --git a/modules/ChibiOS/ext/fatfs/source/ff.c b/modules/ChibiOS/ext/fatfs/source/ff.c
+index cbdf685b4..ada8a53ad 100644
+--- a/modules/ChibiOS/ext/fatfs/source/ff.c
++++ b/modules/ChibiOS/ext/fatfs/source/ff.c
+@@ -3465,6 +3465,7 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
+ 
+ 		fs->n_fats = fs->win[BPB_NumFATs];				/* Number of FATs */
+ 		if (fs->n_fats != 1 && fs->n_fats != 2) return FR_NO_FILESYSTEM;	/* (Must be 1 or 2) */
++		if (fasize > 0xFFFFFFFF / fs->n_fats) return FR_NO_FILESYSTEM;	/* novaX (CVE-2026-6682): FAT area size must not overflow */
+ 		fasize *= fs->n_fats;							/* Number of sectors for FAT area */
+ 
+ 		fs->csize = fs->win[BPB_SecPerClus];			/* Cluster size */
