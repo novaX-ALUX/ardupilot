@@ -1188,6 +1188,16 @@ bootloader(unsigned timeout)
             // send a sync and wait for it to be collected
             sync_response();
             delay(100);
+#if AP_SIGNED_FIRMWARE && AP_CHECK_FIRMWARE_ENABLED
+            // novaX: a secure bootloader answers FAILED when the image just written does not
+            // carry a valid signature, so the uploader reports the rejection at once instead of
+            // "done" followed by a silent stay in the bootloader. jump_to_app() refuses it anyway.
+            if (check_good_firmware() != check_fw_result_t::CHECK_FW_OK) {
+                led_set(LED_BAD_FW);
+                goto cmd_fail;
+            }
+#endif
+
 
             // quiesce and jump to the app
             return;
